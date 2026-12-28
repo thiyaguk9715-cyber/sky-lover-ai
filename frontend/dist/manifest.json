@@ -1,0 +1,24 @@
+{
+  "name": "Sky Lover AI — Tamil Poetry Reels",
+  "short_name": "Sky Lover AI",
+  "description": "AI-powered emotional Tamil poetry Instagram Reel generator built for Android mobile.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#040712",
+  "theme_color": "#080e21",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

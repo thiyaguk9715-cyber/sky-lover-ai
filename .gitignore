@@ -1,0 +1,21 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Node / frontend build caches
+frontend/node_modules/
+
+# Environment & secrets
+.env
+.env.*
+
+# Runtime storage (generated videos, audio previews, projects)
+storage/
+
+# OS / temp
+.DS_Store
+*.tmp
+*.log
