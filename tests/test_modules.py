@@ -55,7 +55,8 @@ def test_fastapi_endpoints():
     data = ro.json()
     assert len(data["categories"]) == 9
     assert len(data["visual_themes"]) == 10
-    assert len(data["music_categories"]) == 5
+    assert len(data["music_categories"]) == 6
+    assert "Piano, strings and ocean" in data["music_categories"]
     assert len(data["voices"]) == 4
 
     rp = client.post("/api/poetry/generate", json={
@@ -79,11 +80,19 @@ def test_fastapi_endpoints():
     assert rc.status_code == 200
     pid = rc.json()["id"]
     assert client.get(f"/api/projects/{pid}").status_code == 200
-    # Clean up test project directory
     import shutil
     shutil.rmtree(storage.project_dir(pid), ignore_errors=True)
 
 
-def test_sample_moonlight_reel_exists():
-    sample = config.EXPORTS_DIR / "sky_moonlight_sample.mp4"
-    assert sample.exists() and sample.stat().st_size > 500_000
+def test_v2_clean_cinema_subtitle(tmp_path: Path):
+    from backend.subtitle_engine import render_clean_cinema_subtitle
+    out = tmp_path / "clean_sub.png"
+    render_clean_cinema_subtitle("உன்னை மறந்துட்டேன்னு\nஎல்லார்கிட்டயும் சொல்லிட்டேன்...", out)
+    assert out.exists() and out.stat().st_size > 2000
+
+
+def test_sample_moonlight_reels_preserved():
+    v1 = config.EXPORTS_DIR / "sky_moonlight_sample.mp4"
+    v2 = config.EXPORTS_DIR / "sky_lover_v2_moonlight_25s.mp4"
+    assert v1.exists() and v1.stat().st_size > 500_000
+    assert v2.exists() and v2.stat().st_size > 5_000_000

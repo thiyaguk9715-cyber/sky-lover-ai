@@ -261,6 +261,39 @@ def generate_background_music(
             _place_note(buf_l, buf_r, _felt_piano_note(_midi_to_hz(chord[3] + 12), 3.6, 0.16), t0 + 2.8, 0.35)
         buf_l, buf_r = _add_stereo_reverb(buf_l, buf_r, wet=0.62)
 
+    elif category == "Piano, strings and ocean":
+        # Gentle nocturnal ocean surf far underneath so voice stays crystal clear
+        rl, rr = _rain_ocean_bed(duration_sec + 1.2, rain_gain=0.0, ocean_gain=0.14)
+        buf_l += rl
+        buf_r += rr
+        for bar in range(n_bars):
+            t0 = bar * bar_s
+            chord = chords[bar % len(chords)]
+            # Warm low cello + soft romantic string ensemble swells
+            pl, pr = _warm_pad_chord([_midi_to_hz(chord[0] - 12), _midi_to_hz(chord[0]), _midi_to_hz(chord[2]), _midi_to_hz(chord[3])], bar_s + 1.2, amp=0.16)
+            i0 = int(t0 * SR)
+            m = min(len(pl), total_n - i0)
+            if m > 0:
+                buf_l[i0:i0 + m] += pl[:m]
+                buf_r[i0:i0 + m] += pr[:m]
+            # Soft expressive bowed upper string counter-line
+            _place_note(buf_l, buf_r, _sad_violin_note(_midi_to_hz(chord[-1]), bar_s * 0.9, 0.14), t0 + 0.5, -0.25)
+            # Tender felt-piano broken arpeggios
+            arp_offsets = [0.0, 0.65, 1.35, 2.05, 2.85, 3.65, 4.30]
+            arp_idx = [0, 1, 2, 3, 4, 3, 2]
+            for off, ni in zip(arp_offsets, arp_idx):
+                if t0 + off >= duration_sec:
+                    break
+                vel = 0.27 + (0.07 if ni in (0, 4) else 0.0)
+                pan = -0.30 + (ni / 4.0) * 0.60
+                _place_note(buf_l, buf_r, _felt_piano_note(_midi_to_hz(chord[ni]), 4.2, vel), t0 + off, pan)
+            # Intimate lyrical piano melody
+            for off, midi_n, ndur in melodies[bar % len(melodies)]:
+                if t0 + off >= duration_sec - 0.3:
+                    break
+                _place_note(buf_l, buf_r, _felt_piano_note(_midi_to_hz(midi_n), ndur + 1.8, 0.42), t0 + off, 0.10)
+        buf_l, buf_r = _add_stereo_reverb(buf_l, buf_r, wet=0.58)
+
     else:  # Rain and ocean ambience + delicate distant piano notes
         rl, rr = _rain_ocean_bed(duration_sec + 1.2, rain_gain=0.14, ocean_gain=0.20)
         buf_l += rl

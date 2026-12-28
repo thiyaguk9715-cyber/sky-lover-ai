@@ -68,6 +68,7 @@ def options() -> dict:
         "visual_themes": list(VISUAL_PROMPT_MAP.keys()),
         "music_categories": [
             "Emotional piano",
+            "Piano, strings and ocean",
             "Romantic flute",
             "Sad violin",
             "Ambient cinematic",

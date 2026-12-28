@@ -129,10 +129,95 @@ def _synth_edge_tts(text: str, output_mp3: Path, voice_id: VoiceId, speed: float
     }
 
 
+def _synth_indic_parler_hf_space(text: str, output_mp3: Path, voice_id: VoiceId, speed: float) -> dict[str, Any]:
+    """Call public AI4Bharat Indic Parler-TTS Gradio Space (zero-a10g, free, watermark-free)."""
+    base = (config.INDIC_PARLER_URL or "https://eurekaamit-indic-parler-tts.hf.space").rstrip("/")
+    # Keep rich natural emotional male narration prompt for Indic Parler-TTS
+    desc_map = {
+        "male_emotional": (
+            "Arjun speaks slowly in a deep, warm, intimate and emotional Tamil male voice with gentle "
+            "natural pauses and heartfelt longing. Studio-quality close microphone recording with no background noise."
+        ),
+        "male_deep": (
+            "Arjun speaks very slowly in a rich, deep, husky warm Tamil male voice full of late-night emotion "
+            "and quiet sadness. Very expressive close microphone recording with no background noise."
+        ),
+        "female_romantic": (
+            "Anjali speaks slowly in a soft, warm, intimate romantic Tamil female voice with gentle pauses. "
+            "Studio-quality close microphone recording with no background noise."
+        ),
+        "female_gentle": (
+            "Anjali speaks gently in a warm calm Tamil female voice with clear natural emotion. "
+            "Studio-quality close microphone recording with no background noise."
+        ),
+    }
+    description = desc_map.get(voice_id, desc_map["male_emotional"])
+    min_expected_dur = max(1.6, len([w for w in text.split() if w.strip()]) * 0.42)
+    last_res: dict[str, Any] | None = None
+    for _attempt in range(3):
+        sub = httpx.post(
+            f"{base}/gradio_api/call/generate_finetuned",
+            json={"data": [text, description]},
+            timeout=30,
+        )
+        sub.raise_for_status()
+        eid = sub.json()["event_id"]
+        raw = ""
+        ev = None
+        with httpx.stream("GET", f"{base}/gradio_api/call/generate_finetuned/{eid}", timeout=120) as s:
+            event = None
+            for line in s.iter_lines():
+                if line.startswith("event:"):
+                    event = line.split(":", 1)[1].strip()
+                elif line.startswith("data:"):
+                    data_s = line.split(":", 1)[1].strip()
+                    if event in ("complete", "error"):
+                        ev, raw = event, data_s
+                        break
+        if ev != "complete" or not raw:
+            raise RuntimeError(f"Indic Parler-TTS Space returned {ev}: {raw[:180]}")
+        payload = json.loads(raw)
+        audio_info = payload[0] if isinstance(payload, list) else payload
+        raw_url = audio_info.get("url", "")
+        if "/gradio_api/c/gradio_api/" in raw_url:
+            raw_url = raw_url.replace("/gradio_api/c/gradio_api/", "/gradio_api/")
+        if not raw_url.startswith("http"):
+            raw_url = f"{base}/gradio_api/file={audio_info.get('path', '')}"
+        ab = httpx.get(raw_url, timeout=45).content
+        if len(ab) < 2000:
+            raise RuntimeError(f"Indic Parler-TTS returned suspiciously tiny audio ({len(ab)} bytes)")
+        raw_tmp = output_mp3.with_suffix(".parler_raw")
+        raw_tmp.write_bytes(ab)
+        atempo = max(0.78, min(1.22, speed))
+        subprocess.run(
+            [
+                "ffmpeg", "-y", "-i", str(raw_tmp),
+                "-af", f"atempo={atempo},loudnorm=I=-16:TP=-1.5:LRA=9",
+                "-ar", str(config.AUDIO_SAMPLE_RATE), "-ac", "1",
+                "-c:a", "libmp3lame", "-b:a", "192k",
+                str(output_mp3),
+            ],
+            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        raw_tmp.unlink(missing_ok=True)
+        dur = probe_audio_duration(output_mp3)
+        last_res = {
+            "audio_path": str(output_mp3),
+            "duration_sec": dur,
+            "word_timings": _estimate_word_timings(text, dur),
+            "provider_used": "indic_parler_hf_space",
+            "voice_name": "ai4bharat/indic-parler-tts (Arjun emotional Tamil male)" if "male" in voice_id else "ai4bharat/indic-parler-tts (Anjali Tamil female)",
+        }
+        if dur >= min_expected_dur:
+            return last_res
+    assert last_res is not None
+    return last_res
+
+
 def _synth_indic_parler(text: str, output_mp3: Path, voice_id: VoiceId, speed: float) -> dict[str, Any]:
-    """Call configurable remote AI4Bharat Indic Parler-TTS HTTP endpoint."""
-    if not config.INDIC_PARLER_URL:
-        raise RuntimeError("INDIC_PARLER_URL is not configured.")
+    """Call configurable remote AI4Bharat Indic Parler-TTS HTTP endpoint or public HF Space."""
+    if not config.INDIC_PARLER_URL or "hf.space" in config.INDIC_PARLER_URL:
+        return _synth_indic_parler_hf_space(text, output_mp3, voice_id, speed)
     profile = VOICE_CATALOG[voice_id]
     wav_tmp = output_mp3.with_suffix(".wav")
     resp = httpx.post(

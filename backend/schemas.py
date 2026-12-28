@@ -31,6 +31,7 @@ VisualTheme = Literal[
 
 MusicCategory = Literal[
     "Emotional piano",
+    "Piano, strings and ocean",
     "Romantic flute",
     "Sad violin",
     "Ambient cinematic",

@@ -328,6 +328,7 @@ export default function App() {
   const voices = opts?.voices || [];
   const musicCats = opts?.music_categories || [
     'Emotional piano',
+    'Piano, strings and ocean',
     'Romantic flute',
     'Sad violin',
     'Ambient cinematic',

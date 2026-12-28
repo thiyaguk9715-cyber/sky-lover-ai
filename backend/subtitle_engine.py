@@ -192,3 +192,67 @@ def build_scene_subtitle_events(
             "end": round(scene_start_sec + min(scene_dur_sec, max(ws + 0.08, we)), 3),
         })
     return events
+
+
+def render_clean_cinema_subtitle(
+    text_ta: str,
+    output_png: Path,
+    canvas_w: int = config.VIDEO_WIDTH,
+    canvas_h: int = config.VIDEO_HEIGHT,
+    font_size: int = 50,
+    y_ratio: float = 0.72,
+) -> Path:
+    """V2.0 elegant white Tamil typography: no box, no yellow highlight, max 2 lines, soft shadow."""
+    img = Image.new("RGBA", (canvas_w, canvas_h), (0, 0, 0, 0))
+    font = load_tamil_font(font_size, bold=False)
+
+    # Respect explicit poetic line break, cap strictly at 2 lines
+    raw_lines = [ln.strip() for ln in text_ta.replace("\\n", "\n").splitlines() if ln.strip()]
+    if len(raw_lines) > 2:
+        raw_lines = [raw_lines[0], " ".join(raw_lines[1:])]
+    elif len(raw_lines) == 1:
+        tmp_draw = ImageDraw.Draw(img)
+        bb = tmp_draw.textbbox((0, 0), raw_lines[0], font=font)
+        if (bb[2] - bb[0]) > (canvas_w - 170):
+            ws = raw_lines[0].split()
+            mid = max(1, len(ws) // 2)
+            raw_lines = [" ".join(ws[:mid]), " ".join(ws[mid:])]
+
+    # Auto-shrink slightly only if a single line is wider than safe width
+    tmp_draw = ImageDraw.Draw(img)
+    max_w = canvas_w - 160
+    while font_size > 38:
+        too_wide = any((tmp_draw.textbbox((0, 0), ln, font=font)[2] - tmp_draw.textbbox((0, 0), ln, font=font)[0]) > max_w for ln in raw_lines)
+        if not too_wide:
+            break
+        font_size -= 2
+        font = load_tamil_font(font_size, bold=False)
+
+    line_gap = int(font_size * 1.56)
+    total_h = len(raw_lines) * line_gap
+    start_y = int(canvas_h * y_ratio) - total_h // 2
+
+    # Multi-pass feathered dark drop shadow (zero rectangle/box behind text!)
+    shadow_wide = Image.new("RGBA", (canvas_w, canvas_h), (0, 0, 0, 0))
+    shadow_tight = Image.new("RGBA", (canvas_w, canvas_h), (0, 0, 0, 0))
+    sw = ImageDraw.Draw(shadow_wide)
+    st = ImageDraw.Draw(shadow_tight)
+    fg = ImageDraw.Draw(img)
+
+    for i, ln in enumerate(raw_lines):
+        bb = fg.textbbox((0, 0), ln, font=font)
+        tw = bb[2] - bb[0]
+        x = (canvas_w - tw) // 2
+        y = start_y + i * line_gap
+        sw.text((x, y + 4), ln, font=font, fill=(0, 0, 0, 175))
+        st.text((x + 1, y + 2), ln, font=font, fill=(2, 6, 16, 225))
+        fg.text((x, y), ln, font=font, fill=(246, 249, 255, 255))
+
+    shadow_wide = shadow_wide.filter(ImageFilter.GaussianBlur(14))
+    shadow_tight = shadow_tight.filter(ImageFilter.GaussianBlur(3.2))
+    out = Image.alpha_composite(shadow_wide, shadow_tight)
+    out = Image.alpha_composite(out, img)
+    output_png.parent.mkdir(parents=True, exist_ok=True)
+    out.save(str(output_png), "PNG")
+    return output_png
+
