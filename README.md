@@ -35,3 +35,7 @@ Because this backend runs in a remote cloud container, deploy the included `Dock
 - **No Gemini video generation** is used.
 - **No application watermark** is added.
 - Each exported video writes `provenance.json` and MP4 metadata identifying the exact poetry, voice, music, and visual generators used.
+
+## License
+
+Released under the [MIT License](./LICENSE).
